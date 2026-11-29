@@ -1,6 +1,7 @@
 package com.rbdip.bookstore.order;
 
-import com.rbdip.bookstore.product.Product;
+import com.rbdip.bookstore.customer.Customer;
+import com.rbdip.bookstore.customer.CustomerRepository;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -9,19 +10,26 @@ public class OrderWriter {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final CustomerRepository customerRepository;
 
-    public OrderWriter(OrderRepository orderRepository, OrderItemRepository orderItemRepository) {
+    public OrderWriter(
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            CustomerRepository customerRepository) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
+        this.customerRepository = customerRepository;
     }
 
     public Order save(CreateOrderRequest request, List<ValidatedOrderItem> items) {
-        Order order = orderRepository.save(new Order(
-                request.customerFullName(), request.customerAddress(), request.customerPhone(), "new"));
+        customerRepository.insertIfAbsent(
+                request.customerFullName(), request.customerAddress(), request.customerPhone());
+        Customer customer = customerRepository.findByFullNameAndAddressAndPhone(
+                        request.customerFullName(), request.customerAddress(), request.customerPhone())
+                .orElseThrow();
+        Order order = orderRepository.save(new Order(customer, "new"));
         for (ValidatedOrderItem item : items) {
-            Product product = item.product();
-            orderItemRepository.save(new OrderItem(
-                    order.getId(), product.getName(), product.getPrice(), item.quantity()));
+            orderItemRepository.save(new OrderItem(order.getId(), item.product(), item.quantity()));
         }
         return order;
     }
